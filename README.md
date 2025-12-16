@@ -1,73 +1,276 @@
-# Welcome to your Lovable project
+# ✈️ Flight Booking System (Full‑Stack Assignment)
 
-## Project info
+A **production‑ready, database‑driven Flight Booking System** built as part of the **XTechon – Full‑Stack Developer Technical Assignment**.
+The project demonstrates **end‑to‑end flow**: flight search → dynamic pricing → wallet deduction → booking → PDF ticket generation → booking history.
 
-**URL**: https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID
+---
 
-## How can I edit this code?
+## 📌 Features Overview
 
-There are several ways of editing your application.
+* 🔍 **Flight Search (Database‑Driven)**
+* 📈 **Dynamic Surge Pricing Engine**
+* 💳 **In‑App Wallet System**
+* 🧾 **PDF Ticket Generation (Downloadable)**
+* 📜 **Booking History Page**
+* 🔐 **Authentication‑aware bookings**
+* ⚙️ **Atomic DB Transactions using Supabase RPC**
 
-**Use Lovable**
+---
 
-Simply visit the [Lovable Project](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and start prompting.
+## 🧱 System Architecture
 
-Changes made via Lovable will be committed automatically to this repo.
+```
+┌────────────┐      ┌──────────────┐      ┌──────────────┐
+│  Frontend  │────▶ │  Supabase DB │────▶ │  Storage     │
+│  (React)   │      │  (Postgres)  │      │  (Tickets)   │
+└────────────┘      └──────────────┘      └──────────────┘
+        │                   ▲
+        │                   │
+        └──── RPC Call ─────┘
+   (create_booking_transaction)
+```
 
-**Use your preferred IDE**
+---
 
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
+## 🛠️ Tech Stack
 
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
+| Layer      | Technology                  |
+| ---------- | --------------------------- |
+| Frontend   | React + TypeScript          |
+| Styling    | Tailwind CSS                |
+| State/Data | React Query                 |
+| Backend    | Supabase (PostgreSQL + RPC) |
+| Auth       | Supabase Auth               |
+| Storage    | Supabase Storage            |
+| PDF        | Custom PDF Generator        |
 
-Follow these steps:
+---
 
-```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
+## 🔍 Flight Search Module
 
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
+* Flights are **seeded in the database (10–20 rows)**
+* Each flight contains:
 
-# Step 3: Install the necessary dependencies.
-npm i
+  * `id (UUID)`
+  * `flight_id`
+  * `airline`
+  * `departure_city`
+  * `arrival_city`
+  * `base_price (₹2000–₹3000)`
 
-# Step 4: Start the development server with auto-reloading and an instant preview.
+```
+User Search
+    │
+    ▼
+Supabase Query
+    │
+    ▼
+Always returns EXACTLY 10 flights
+```
+
+❌ No static JSON
+❌ No random generation
+❌ No external APIs
+
+---
+
+## 📈 Dynamic Surge Pricing Engine
+
+**Rule:**
+
+* Same flight booked **3 times within 5 minutes** → price +10%
+* After **10 minutes** → price resets
+
+```
+Booking Attempts
+      │
+      ▼
+Count in Time Window
+      │
+      ├── < 3 → Base Price
+      └── ≥ 3 → Base Price + 10%
+```
+
+Surge status is passed to the booking engine and stored in DB.
+
+---
+
+## 💳 Wallet System
+
+* Default wallet balance: **₹50,000**
+* Wallet is **locked & deducted atomically** during booking
+
+```
+Wallet Balance Check
+        │
+        ├── Insufficient → ❌ Error
+        └── Sufficient   → ✅ Deduct Amount
+```
+
+✔ Prevents race conditions
+✔ No partial deductions
+
+---
+
+## 🔄 Atomic Booking Transaction (Core Logic)
+
+Implemented using **Supabase PostgreSQL RPC**:
+
+### `create_booking_transaction()`
+
+```
+BEGIN
+  Lock wallet row
+  Check balance
+  Deduct amount
+  Insert booking
+COMMIT
+```
+
+### Function Signature
+
+```sql
+create_booking_transaction(
+  p_booking_id UUID,
+  p_flight_id UUID,
+  p_user_id UUID,
+  p_passenger_name TEXT,
+  p_final_price NUMERIC,
+  p_pnr TEXT,
+  p_surge_applied BOOLEAN,
+  p_ticket_url TEXT DEFAULT NULL
+)
+```
+
+✔ Ensures **wallet + booking** always stay in sync
+
+---
+
+## 🧾 Ticket PDF Generation
+
+After successful booking:
+
+```
+Booking Success
+      │
+      ▼
+Generate PDF
+      │
+      ▼
+Upload to Supabase Storage
+      │
+      ▼
+Save ticket_url in DB
+```
+
+**PDF Includes:**
+
+* Passenger Name
+* Airline & Flight ID
+* Route (From → To)
+* Final Price Paid
+* Booking Date & Time
+* Unique PNR
+
+---
+
+## 📜 Booking History Page
+
+Displays all user bookings:
+
+```
+┌────────────────────────────┐
+│ Flight: DEL → BOM          │
+│ Airline: Indigo            │
+│ Amount: ₹2200              │
+│ PNR: AB12CD                │
+│ Date: 16‑Dec‑2025          │
+│ [ Download Ticket ]        │
+└────────────────────────────┘
+```
+
+✔ Data fetched from DB
+✔ Ticket re‑download supported
+
+---
+
+## 📂 Project Structure
+
+```
+src/
+├── components/
+│   ├── BookingModal.tsx
+│   ├── FlightCard.tsx
+│   └── WalletDisplay.tsx
+├── hooks/
+│   ├── useBookings.ts
+│   ├── useWallet.ts
+│   └── useSurgePricing.ts
+├── pages/
+│   ├── SearchPage.tsx
+│   └── HistoryPage.tsx
+├── utils/
+│   └── pdfGenerator.ts
+└── integrations/supabase/
+    └── client.ts
+```
+
+---
+
+## 🚀 Setup Instructions
+
+### 1️⃣ Clone Repository
+
+```bash
+git clone <repo-url>
+cd flight-booking-system
+```
+
+### 2️⃣ Install Dependencies
+
+```bash
+npm install
+```
+
+### 3️⃣ Environment Variables
+
+Create `.env` file:
+
+```
+VITE_SUPABASE_URL=your_url
+VITE_SUPABASE_ANON_KEY=your_key
+```
+
+### 4️⃣ Run Application
+
+```bash
 npm run dev
 ```
 
-**Edit a file directly in GitHub**
+---
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+## 🧪 Key Engineering Highlights
 
-**Use GitHub Codespaces**
+* ✅ Database‑first design
+* ✅ No race conditions
+* ✅ Atomic financial transactions
+* ✅ Clean React hooks architecture
+* ✅ Production‑ready error handling
 
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
+---
 
-## What technologies are used for this project?
+## 🎯 Conclusion
 
-This project is built with:
+This project demonstrates **real‑world full‑stack skills**, including:
 
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
+* Database‑driven logic
+* Financial transaction safety
+* Clean frontend architecture
+* Practical use of PostgreSQL RPC
 
-## How can I deploy this project?
+> Built with a focus on **correctness, scalability, and professional engineering practices**.
 
-Simply open [Lovable](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and click on Share -> Publish.
+---
 
-## Can I connect a custom domain to my Lovable project?
-
-Yes, you can!
-
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
-
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)
+**Author:** Saurav
+**Assignment:** XTechon – Full‑Stack Developer Technical Assignment
